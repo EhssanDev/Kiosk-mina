@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- box (stock) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M48,28L74,38V62L48,72L22,62V38Z" />
+    <path
+        android:fillColor="#E5A100"
+        android:pathData="M48,28L74,38L48,48L22,38Z" />
+    <path
+        android:fillColor="#D97706"
+        android:pathData="M48,48V72L74,62V38Z" />
+    <path
+        android:pathData="M36,33L60,43"
+        android:strokeColor="#B45309"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.5" />
+    <!-- price tag badge -->
+    <path
+        android:fillColor="#1F2937"
+        android:pathData="M64,58L84,58L90,64L90,84L70,84L64,78Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M68,62L83,62L88,67L88,80L71,80L68,77Z" />
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M78,67A3,3 0 1 1 78,73A3,3 0 1 1 78,67Z" />
+</vector>
