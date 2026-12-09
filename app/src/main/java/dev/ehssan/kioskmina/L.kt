@@ -4,12 +4,13 @@ import android.app.AlertDialog
 import android.content.Context
 import android.view.View
 
-/** Tiny translation layer: source strings are Arabic, looked up for English / German. */
+/** Tiny translation layer: source strings are Arabic, looked up for English / German.
+ *  App defaults to German (both UI and PDF export). */
 object L {
-    var lang = "ar"
+    var lang = "de"
 
     fun load(ctx: Context) {
-        lang = ctx.getSharedPreferences("km_cfg", Context.MODE_PRIVATE).getString("lang", "ar") ?: "ar"
+        lang = ctx.getSharedPreferences("km_cfg", Context.MODE_PRIVATE).getString("lang", "de") ?: "de"
     }
 
     fun set(ctx: Context, l: String) {
@@ -112,7 +113,14 @@ object L {
         "لا توجد منتجات لتصديرها" to arrayOf("No products to export", "Keine Produkte zum Exportieren"),
         "تعذر إنشاء ملف PDF" to arrayOf("Couldn't create the PDF file", "PDF-Datei konnte nicht erstellt werden"),
         "مخزون الكشك ·" to arrayOf("Kiosk Stock ·", "Kiosk-Bestand ·"),
-        "الإجمالي" to arrayOf("Total", "Summe")
+        "الإجمالي" to arrayOf("Total", "Summe"),
+        "جارٍ البحث عن اسم المنتج..." to arrayOf("Looking up the product name...", "Produktname wird gesucht..."),
+        "لم يُعثر على اسم تلقائي لهذا الباركود" to arrayOf(
+            "No automatic name found for this barcode", "Kein automatischer Name für diesen Barcode gefunden"
+        ),
+        "جارٍ تحليل الصورة..." to arrayOf("Analyzing photo...", "Foto wird analysiert..."),
+        "تعذر تحليل الصورة" to arrayOf("Couldn't analyze the photo", "Foto konnte nicht analysiert werden"),
+        "إضافة بالصورة" to arrayOf("Add by photo", "Per Foto hinzufügen")
     )
 }
 

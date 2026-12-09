@@ -38,6 +38,7 @@ class MainActivity : Activity() {
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
         const val AUTH = "dev.ehssan.kioskmina.files"
         const val REQ_PHOTO = 501
+        const val REQ_QUICK_PHOTO = 502
     }
 
     private val bg = Color.rgb(18, 20, 26)
@@ -237,19 +238,24 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQ_PHOTO || resultCode != RESULT_OK) return
-        val uri = FileProvider.getUriForFile(this, AUTH, File(cacheDir, "cap.jpg"))
-        val saved = Img.saveScaled(this, uri, "prod")
-        if (saved == null) {
-            toast("تعذر حفظ الصورة")
-            return
+        if (resultCode != RESULT_OK) return
+        when (requestCode) {
+            REQ_PHOTO -> {
+                val uri = FileProvider.getUriForFile(this, AUTH, File(cacheDir, "cap.jpg"))
+                val saved = Img.saveScaled(this, uri, "prod")
+                if (saved == null) {
+                    toast("تعذر حفظ الصورة")
+                    return
+                }
+                if (draftPhoto.isNotEmpty()) Img.file(this, draftPhoto).delete()
+                draftPhoto = saved
+                refreshPhotoUi()
+            }
+            REQ_QUICK_PHOTO -> handleQuickPhotoResult()
         }
-        if (draftPhoto.isNotEmpty()) Img.file(this, draftPhoto).delete()
-        draftPhoto = saved
-        refreshPhotoUi()
     }
 
-    private fun takePhoto() {
+    private fun takePhotoInto(reqCode: Int) {
         val f = File(cacheDir, "cap.jpg")
         f.delete()
         val uri = FileProvider.getUriForFile(this, AUTH, f)
@@ -259,10 +265,41 @@ class MainActivity : Activity() {
         i.clipData = ClipData.newRawUri("", uri)
         try {
             @Suppress("DEPRECATION")
-            startActivityForResult(i, REQ_PHOTO)
+            startActivityForResult(i, reqCode)
         } catch (e: Exception) {
             toast("لا يوجد تطبيق كاميرا")
         }
+    }
+
+    private fun takePhoto() = takePhotoInto(REQ_PHOTO)
+
+    private fun quickPhotoAdd() = takePhotoInto(REQ_QUICK_PHOTO)
+
+    private fun handleQuickPhotoResult() {
+        val uri = FileProvider.getUriForFile(this, AUTH, File(cacheDir, "cap.jpg"))
+        val saved = Img.saveScaled(this, uri, "prod")
+        if (saved == null) {
+            toast("تعذر حفظ الصورة")
+            return
+        }
+        toast("جارٍ تحليل الصورة...")
+        val bmp = Img.decode(Img.file(this, saved), 400)
+        if (bmp == null) {
+            createQuickPhotoProduct(saved, null)
+            return
+        }
+        Classify.suggestName(bmp) { name -> createQuickPhotoProduct(saved, name) }
+    }
+
+    private fun createQuickPhotoProduct(photoFile: String, suggestedName: String?) {
+        val now = System.currentTimeMillis()
+        val gid = java.util.UUID.randomUUID().toString()
+        val name = suggestedName?.replaceFirstChar { it.uppercase() } ?: ""
+        if (suggestedName == null) toast("تعذر تحليل الصورة")
+        val draft = Product(0, name, 1, 0.0, null, now, now, gid, photoFile, "", Sync.who(this))
+        db.insert(draft)
+        Sync.push(this, draft)
+        showAdd(db.getByGid(gid) ?: draft)
     }
 
     private fun scanBarcode(onValue: (String) -> Unit) {
@@ -281,7 +318,23 @@ class MainActivity : Activity() {
     private fun scanToHome() {
         scanBarcode { value ->
             val existing = db.getByBarcode(value)
-            if (existing != null) showAdd(existing) else showAdd(null, prefillBarcode = value)
+            if (existing != null) {
+                showAdd(existing)
+                return@scanBarcode
+            }
+            toast("جارٍ البحث عن اسم المنتج...")
+            Lookup.byBarcode(value) { name ->
+                if (name != null) {
+                    val now = System.currentTimeMillis()
+                    val gid = java.util.UUID.randomUUID().toString()
+                    val draft = Product(0, name, 1, 0.0, null, now, now, gid, "", value, Sync.who(this))
+                    db.insert(draft)
+                    Sync.push(this, draft)
+                    showAdd(db.getByGid(gid) ?: draft)
+                } else {
+                    showAdd(null, prefillBarcode = value)
+                }
+            }
         }
     }
 
@@ -390,14 +443,18 @@ class MainActivity : Activity() {
         val clear = icon(Ic.CLOSE, 18, textSub) { search.setText("") }
         pill.addView(clear, lin(dp(40), dp(40)))
         pill.addView(icon(Ic.SCAN, 20, textSub) { scanToHome() }, lin(dp(40), dp(40)))
+        pill.addView(icon(Ic.CAMERA, 20, textSub) { quickPhotoAdd() }, lin(dp(40), dp(40)))
         col.addView(pill, lin(MATCH, dp(54)).also { it.topMargin = dp(14) })
 
         // quick add row — type a product straight into the table without opening a screen
+        col.addView(
+            label("إضافة سريعة", 11f, textSub, true),
+            lin(WRAP, WRAP).also { it.topMargin = dp(16); it.bottomMargin = dp(6) }
+        )
         val quick = LinearLayout(this)
         quick.orientation = LinearLayout.HORIZONTAL
         quick.gravity = Gravity.CENTER_VERTICAL
-        quick.background = rounded(card, 14)
-        quick.setPadding(dp(10), dp(4), dp(6), dp(4))
+        quick.setPadding(0, 0, 0, 0)
 
         fun quickField(hint: String, weight: Float, ltr: Boolean, numeric: Boolean, decimal: Boolean): EditText {
             val e = EditText(this)
@@ -406,8 +463,8 @@ class MainActivity : Activity() {
             e.textSize = 14f
             e.setTextColor(textMain)
             e.setHintTextColor(textSub)
-            e.setBackgroundColor(Color.TRANSPARENT)
-            e.setPadding(dp(8), 0, dp(8), 0)
+            e.background = rounded(card, 12)
+            e.setPadding(dp(10), 0, dp(10), 0)
             e.inputType = when {
                 decimal -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
                 numeric -> InputType.TYPE_CLASS_NUMBER
@@ -417,29 +474,30 @@ class MainActivity : Activity() {
                 e.textDirection = View.TEXT_DIRECTION_LTR
                 e.gravity = Gravity.CENTER
             }
-            quick.addView(e, lin(0, dp(44), weight))
+            quick.addView(e, lin(0, dp(46), weight).also { it.marginEnd = dp(6) })
             return e
         }
         val qName = quickField("الاسم", 2f, false, false, false)
         val qQty = quickField("الكمية", 1f, true, true, false)
         val qSell = quickField("سعر البيع", 1f, true, true, true)
         val qBuy = quickField("سعر الشراء", 1f, true, true, true)
-        col.addView(quick, lin(MATCH, WRAP).also { it.topMargin = dp(10) })
+        col.addView(quick, lin(MATCH, WRAP))
 
         // table header
         val tHead = LinearLayout(this)
         tHead.orientation = LinearLayout.HORIZONTAL
         tHead.gravity = Gravity.CENTER_VERTICAL
-        tHead.setPadding(dp(10), dp(10), dp(10), dp(6))
+        tHead.background = rounded(Color.rgb(24, 27, 35), 10)
+        tHead.setPadding(dp(10), dp(10), dp(10), dp(10))
         tHead.addView(View(this), lin(colThumb, WRAP))
         tHead.addView(label("الاسم", 11f, textSub, true), lin(0, WRAP, 1f).also { it.marginStart = dp(10) })
         tHead.addView(label("الكمية", 11f, textSub, true).also { it.gravity = Gravity.CENTER }, lin(colQty, WRAP))
         tHead.addView(label("سعر البيع", 11f, textSub, true).also { it.gravity = Gravity.CENTER }, lin(colSell, WRAP))
         tHead.addView(label("سعر الشراء", 11f, textSub, true).also { it.gravity = Gravity.CENTER }, lin(colBuy, WRAP))
-        col.addView(tHead, lin(MATCH, WRAP).also { it.topMargin = dp(10) })
+        col.addView(tHead, lin(MATCH, WRAP).also { it.topMargin = dp(18) })
 
         val listHolder = FrameLayout(this)
-        col.addView(listHolder, lin(MATCH, 0, 1f))
+        col.addView(listHolder, lin(MATCH, 0, 1f).also { it.topMargin = dp(8) })
 
         fun rebuildList() {
             listHolder.removeAllViews()
@@ -506,7 +564,7 @@ class MainActivity : Activity() {
             qName.requestFocus()
         }
         addBtn.background = rounded(amber, 12)
-        quick.addView(addBtn, lin(dp(36), dp(36)).also { it.marginStart = dp(6) })
+        quick.addView(addBtn, lin(dp(46), dp(46)))
 
         homeRefresh = { showHome() }
         screen.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
