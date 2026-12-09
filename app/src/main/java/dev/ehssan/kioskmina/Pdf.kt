@@ -45,10 +45,8 @@ object Pdf {
         }
 
         // RTL column order: name is the widest, rightmost column.
-        val colBuyX = MARGIN
-        val colBuyW = 110f
-        val colSellX = colBuyX + colBuyW
-        val colSellW = 110f
+        val colSellX = MARGIN
+        val colSellW = 130f
         val colQtyX = colSellX + colSellW
         val colQtyW = 70f
         val colNameX = colQtyX + colQtyW
@@ -77,11 +75,9 @@ object Pdf {
             val hName = cellLayout(L.t("الاسم"), colNameW, headerPaint)
             val hQty = cellLayout(L.t("الكمية"), colQtyW, headerPaint)
             val hSell = cellLayout(L.t("سعر البيع"), colSellW, headerPaint)
-            val hBuy = cellLayout(L.t("سعر الشراء"), colBuyW, headerPaint)
             canvas.save(); canvas.translate(colNameX, y); hName.draw(canvas); canvas.restore()
             canvas.save(); canvas.translate(colQtyX, y); hQty.draw(canvas); canvas.restore()
             canvas.save(); canvas.translate(colSellX, y); hSell.draw(canvas); canvas.restore()
-            canvas.save(); canvas.translate(colBuyX, y); hBuy.draw(canvas); canvas.restore()
             y += 20f
             canvas.drawLine(MARGIN, y, PAGE_W - MARGIN, y, linePaint)
             y += 8f
@@ -105,15 +101,13 @@ object Pdf {
             val nameL = cellLayout(p.name, colNameW, cellPaint)
             val qtyL = cellLayout(p.qty.toString(), colQtyW, cellPaint)
             val sellL = cellLayout(money(p.sellPrice), colSellW, cellPaint)
-            val buyL = cellLayout(p.buyPrice?.let { money(it) } ?: "—", colBuyW, cellPaint)
-            val rowH = maxOf(nameL.height, qtyL.height, sellL.height, buyL.height) + 10f
+            val rowH = maxOf(nameL.height, qtyL.height, sellL.height) + 10f
 
             if (y + rowH > PAGE_H - MARGIN) newPage()
 
             canvas.save(); canvas.translate(colNameX, y); nameL.draw(canvas); canvas.restore()
             canvas.save(); canvas.translate(colQtyX, y); qtyL.draw(canvas); canvas.restore()
             canvas.save(); canvas.translate(colSellX, y); sellL.draw(canvas); canvas.restore()
-            canvas.save(); canvas.translate(colBuyX, y); buyL.draw(canvas); canvas.restore()
             y += rowH
             canvas.drawLine(MARGIN, y - 4f, PAGE_W - MARGIN, y - 4f, linePaint)
         }

@@ -600,12 +600,8 @@ class MainActivity : Activity() {
 
             card2.addView(topRow, lin(MATCH, WRAP))
 
-            val priceLine = StringBuilder()
-            priceLine.append(L.t("سعر البيع")).append(": ").append(fmtEuro(p.sellPrice))
-            priceLine.append("   ·   ").append(L.t("سعر الشراء")).append(": ")
-            priceLine.append(p.buyPrice?.let { fmtEuro(it) } ?: "—")
             card2.addView(
-                label(priceLine.toString(), 13f, textSub).also {
+                label(fmtEuro(p.sellPrice), 13f, textSub).also {
                     it.textDirection = View.TEXT_DIRECTION_LTR
                     it.gravity = Gravity.START
                 },
@@ -669,9 +665,6 @@ class MainActivity : Activity() {
         val sellEt = priceField(col, "سعر البيع *")
         sellEt.setText(edit?.let { fmt(it.sellPrice) } ?: "")
 
-        val buyEt = priceField(col, "سعر الشراء (اختياري)")
-        buyEt.setText(edit?.buyPrice?.let { fmt(it) } ?: "")
-
         val barcodeLabel = label("الباركود", 12f, textSub, true)
         barcodeLabel.setPadding(dp(4), dp(14), dp(4), dp(6))
         col.addView(barcodeLabel)
@@ -721,8 +714,6 @@ class MainActivity : Activity() {
                 return@primary
             }
             val qty = qtyEt.text.toString().trim().toIntOrNull() ?: 0
-            val buyText = buyEt.text.toString().trim()
-            val buy = if (buyText.isEmpty()) null else buyText.toDoubleOrNull()
             val barcode = barcodeEt.text.toString().trim()
             val now = System.currentTimeMillis()
             val who = Sync.who(this)
@@ -731,7 +722,6 @@ class MainActivity : Activity() {
                 edit.name = name
                 edit.qty = qty
                 edit.sellPrice = sell
-                edit.buyPrice = buy
                 edit.photo = draftPhoto
                 edit.barcode = barcode
                 edit.updated = now
@@ -740,7 +730,7 @@ class MainActivity : Activity() {
                 toSave = edit
             } else {
                 val gid = java.util.UUID.randomUUID().toString()
-                val p = Product(0, name, qty, sell, buy, now, now, gid, draftPhoto, barcode, who)
+                val p = Product(0, name, qty, sell, null, now, now, gid, draftPhoto, barcode, who)
                 db.insert(p)
                 toSave = p
             }

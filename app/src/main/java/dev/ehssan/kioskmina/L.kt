@@ -71,8 +71,6 @@ object L {
         "الكمية" to arrayOf("Quantity", "Menge"),
         "سعر البيع *" to arrayOf("Sell price *", "Verkaufspreis *"),
         "سعر البيع" to arrayOf("Sell price", "Verkaufspreis"),
-        "سعر الشراء (اختياري)" to arrayOf("Buy price (optional)", "Einkaufspreis (optional)"),
-        "سعر الشراء" to arrayOf("Buy price", "Einkaufspreis"),
         "حفظ" to arrayOf("Save", "Speichern"),
         "إلغاء" to arrayOf("Cancel", "Abbrechen"),
         "حذف" to arrayOf("Delete", "Löschen"),
