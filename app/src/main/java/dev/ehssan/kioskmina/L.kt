@@ -60,7 +60,6 @@ object L {
     )
 
     private val map: Map<String, Array<String>> = mapOf(
-        "مخزون الكشك" to arrayOf("Kiosk Stock", "Kiosk-Bestand"),
         "المجموع" to arrayOf("Total", "Gesamt"),
         "ابحث باسم المنتج" to arrayOf("Search by product name", "Nach Produktname suchen"),
         "لا توجد منتجات" to arrayOf("No products yet", "Noch keine Produkte"),
@@ -110,7 +109,6 @@ object L {
         "تصدير PDF" to arrayOf("Export PDF", "Als PDF exportieren"),
         "لا توجد منتجات لتصديرها" to arrayOf("No products to export", "Keine Produkte zum Exportieren"),
         "تعذر إنشاء ملف PDF" to arrayOf("Couldn't create the PDF file", "PDF-Datei konnte nicht erstellt werden"),
-        "مخزون الكشك ·" to arrayOf("Kiosk Stock ·", "Kiosk-Bestand ·"),
         "الإجمالي" to arrayOf("Total", "Summe"),
         "جارٍ البحث عن اسم المنتج..." to arrayOf("Looking up the product name...", "Produktname wird gesucht..."),
         "لم يُعثر على اسم تلقائي لهذا الباركود" to arrayOf(

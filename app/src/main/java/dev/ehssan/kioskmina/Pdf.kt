@@ -67,7 +67,7 @@ object Pdf {
         var y = MARGIN
 
         val now = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
-        val title = cellLayout(L.t("مخزون الكشك") + " · " + now, PAGE_W - 2 * MARGIN, titlePaint)
+        val title = cellLayout("Mina's Kiosk data" + " · " + now, PAGE_W - 2 * MARGIN, titlePaint)
         canvas.save(); canvas.translate(MARGIN, y); title.draw(canvas); canvas.restore()
         y += title.height + 16f
 

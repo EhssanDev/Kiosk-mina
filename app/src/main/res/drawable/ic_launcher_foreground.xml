@@ -4,29 +4,15 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- box (stock) -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M48,28L74,38V62L48,72L22,62V38Z" />
-    <path
-        android:fillColor="#E5A100"
-        android:pathData="M48,28L74,38L48,48L22,38Z" />
-    <path
-        android:fillColor="#D97706"
-        android:pathData="M48,48V72L74,62V38Z" />
-    <path
-        android:pathData="M36,33L60,43"
-        android:strokeColor="#B45309"
-        android:strokeLineCap="round"
-        android:strokeWidth="2.5" />
-    <!-- price tag badge -->
-    <path
-        android:fillColor="#1F2937"
-        android:pathData="M64,58L84,58L90,64L90,84L70,84L64,78Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M68,62L83,62L88,67L88,80L71,80L68,77Z" />
-    <path
-        android:fillColor="#34D399"
-        android:pathData="M78,67A3,3 0 1 1 78,73A3,3 0 1 1 78,67Z" />
+    <!-- shelving unit: two side rails + three shelf boards -->
+    <path android:fillColor="#FFFFFF" android:pathData="M28,24L35,24L35,86L28,86Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M73,24L80,24L80,86L73,86Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M23,34L85,34L85,41L23,41Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M23,55L85,55L85,62L23,62Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M23,76L85,76L85,83L23,83Z" />
+
+    <!-- products sitting on each shelf -->
+    <path android:fillColor="#F5A623" android:pathData="M32,43L44,43L44,54L32,54Z" />
+    <path android:fillColor="#E5A100" android:pathData="M50,41L60,41L60,54L50,54Z" />
+    <path android:fillColor="#F5A623" android:pathData="M38,64L68,64L68,75L38,75Z" />
 </vector>

@@ -423,7 +423,7 @@ class MainActivity : Activity() {
         head.gravity = Gravity.CENTER_VERTICAL
         val titleCol = LinearLayout(this)
         titleCol.orientation = LinearLayout.VERTICAL
-        titleCol.addView(label("مخزون الكشك", 22f, textMain, true))
+        titleCol.addView(label("Mina's Kiosk data", 22f, textMain, true))
         val subtitleLabel = label("", 13f, textSub)
         fun updateSubtitle() {
             val totalValue = products.sumOf { it.qty * it.sellPrice }
