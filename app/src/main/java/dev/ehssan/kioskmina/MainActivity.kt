@@ -440,43 +440,6 @@ class MainActivity : Activity() {
         pill.addView(icon(Ic.CAMERA, 20, textSub) { quickPhotoAdd() }, lin(dp(40), dp(40)))
         col.addView(pill, lin(MATCH, dp(54)).also { it.topMargin = dp(14) })
 
-        // quick add row — type a product straight into the table without opening a screen
-        col.addView(
-            label("إضافة سريعة", 11f, textSub, true),
-            lin(WRAP, WRAP).also { it.topMargin = dp(16); it.bottomMargin = dp(6) }
-        )
-        val quick = LinearLayout(this)
-        quick.orientation = LinearLayout.HORIZONTAL
-        quick.gravity = Gravity.CENTER_VERTICAL
-        quick.setPadding(0, 0, 0, 0)
-
-        fun quickField(hint: String, weight: Float, ltr: Boolean, numeric: Boolean, decimal: Boolean): EditText {
-            val e = EditText(this)
-            e.setSingleLine(true)
-            e.hint = L.t(hint)
-            e.textSize = 14f
-            e.setTextColor(textMain)
-            e.setHintTextColor(textSub)
-            e.background = rounded(card, 12)
-            e.setPadding(dp(10), 0, dp(10), 0)
-            e.inputType = when {
-                decimal -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-                numeric -> InputType.TYPE_CLASS_NUMBER
-                else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
-            }
-            if (ltr) {
-                e.textDirection = View.TEXT_DIRECTION_LTR
-                e.gravity = Gravity.CENTER
-            }
-            quick.addView(e, lin(0, dp(46), weight).also { it.marginEnd = dp(6) })
-            return e
-        }
-        val qName = quickField("الاسم", 2f, false, false, false)
-        val qQty = quickField("الكمية", 1f, true, true, false)
-        val qSell = quickField("سعر البيع", 1f, true, true, true)
-        val qBuy = quickField("سعر الشراء", 1f, true, true, true)
-        col.addView(quick, lin(MATCH, WRAP))
-
         val listHolder = FrameLayout(this)
         col.addView(listHolder, lin(MATCH, 0, 1f).also { it.topMargin = dp(18) })
 
@@ -518,34 +481,6 @@ class MainActivity : Activity() {
                 rebuildList()
             }
         })
-
-        val addBtn = icon(Ic.PLUS, 20, dark) {
-            val name = qName.text.toString().trim()
-            if (name.isEmpty()) {
-                toast("اكتب اسم المنتج")
-                return@icon
-            }
-            val sell = qSell.text.toString().trim().toDoubleOrNull()
-            if (sell == null) {
-                toast("اكتب سعر بيع صحيح")
-                return@icon
-            }
-            val qty = qQty.text.toString().trim().toIntOrNull() ?: 0
-            val buyText = qBuy.text.toString().trim()
-            val buy = if (buyText.isEmpty()) null else buyText.toDoubleOrNull()
-            val now = System.currentTimeMillis()
-            val gid = java.util.UUID.randomUUID().toString()
-            val p = Product(0, name, qty, sell, buy, now, now, gid, "", "", Sync.who(this))
-            db.insert(p)
-            Sync.push(this, p)
-            qName.setText(""); qQty.setText(""); qSell.setText(""); qBuy.setText("")
-            products = db.all()
-            updateSubtitle()
-            rebuildList()
-            qName.requestFocus()
-        }
-        addBtn.background = rounded(amber, 12)
-        quick.addView(addBtn, lin(dp(46), dp(46)))
 
         homeRefresh = { showHome() }
         screen.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -694,7 +629,22 @@ class MainActivity : Activity() {
         barcodeEt.setText(if (edit != null) edit.barcode else prefillBarcode)
         barcodeRow.addView(barcodeEt, lin(0, dp(50), 1f))
         barcodeRow.addView(icon(Ic.SCAN, 22, textSub) {
-            scanBarcode { v -> barcodeEt.setText(v) }
+            scanBarcode { v ->
+                barcodeEt.setText(v)
+                val existing = db.getByBarcode(v)
+                if (existing != null && existing.name.isNotBlank()) {
+                    if (nameEt.text.isNullOrBlank()) nameEt.setText(existing.name)
+                    return@scanBarcode
+                }
+                toast("جارٍ البحث عن اسم المنتج...")
+                Lookup.byBarcode(v) { name ->
+                    if (name != null && nameEt.text.isNullOrBlank()) {
+                        nameEt.setText(name.replaceFirstChar { c -> c.uppercase() })
+                    } else if (name == null) {
+                        toast("لم يُعثر على اسم تلقائي لهذا الباركود")
+                    }
+                }
+            }
         }.also { it.background = rounded(chipBg, 12) }, lin(dp(50), dp(50)).also { it.marginStart = dp(8) })
         col.addView(barcodeRow)
 
