@@ -126,7 +126,13 @@ object L {
         "تحتاج إنترنت لأول اتصال" to arrayOf("Needs internet for the first connection", "Für die erste Verbindung ist Internet nötig"),
         "متصل" to arrayOf("Connected", "Verbunden"),
         "غير متصل" to arrayOf("Offline", "Offline"),
-        "غير متصل (يعمل محلياً)" to arrayOf("Offline (working locally)", "Offline (arbeitet lokal)")
+        "غير متصل (يعمل محلياً)" to arrayOf("Offline (working locally)", "Offline (arbeitet lokal)"),
+        "جارٍ قراءة النص على المنتج..." to arrayOf("Reading the text on the product...", "Text auf dem Produkt wird gelesen..."),
+        "تعذر الحصول على الصورة" to arrayOf("Couldn't get the photo", "Foto konnte nicht abgerufen werden"),
+        "تعذر فتح الماسح" to arrayOf("Couldn't open the scanner", "Scanner konnte nicht geöffnet werden"),
+        "لم يتم التعرف على اسم واضح، اكتبه يدوياً" to arrayOf(
+            "No clear name was recognized — enter it manually", "Kein eindeutiger Name erkannt – bitte manuell eingeben"
+        )
     )
 }
 

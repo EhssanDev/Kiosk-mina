@@ -28,6 +28,9 @@ import androidx.core.content.FileProvider
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import java.io.File
 import java.util.Locale
 
@@ -38,6 +41,7 @@ class MainActivity : Activity() {
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
         const val AUTH = "dev.ehssan.kioskmina.files"
         const val REQ_PHOTO = 501
+        const val REQ_DOC_SCAN = 503
     }
 
     private val bg = Color.rgb(18, 20, 26)
@@ -250,6 +254,26 @@ class MainActivity : Activity() {
                 draftPhoto = saved
                 refreshPhotoUi()
             }
+            REQ_DOC_SCAN -> {
+                val result = GmsDocumentScanningResult.fromActivityResultIntent(data)
+                val uri = result?.pages?.firstOrNull()?.imageUri
+                if (uri == null) {
+                    toast("تعذر الحصول على الصورة")
+                    return
+                }
+                val saved = Img.saveScaled(this, uri, "prod")
+                if (saved == null) {
+                    toast("تعذر حفظ الصورة")
+                    return
+                }
+                toast("جارٍ قراءة النص على المنتج...")
+                val bmp = Img.decode(Img.file(this, saved), 700)
+                if (bmp == null) {
+                    createScannedProduct(saved, null)
+                } else {
+                    Ocr.guessName(bmp) { name -> createScannedProduct(saved, name) }
+                }
+            }
         }
     }
 
@@ -270,6 +294,39 @@ class MainActivity : Activity() {
     }
 
     private fun takePhoto() = takePhotoInto(REQ_PHOTO)
+
+    /** Opens Google's document-scanner UI (crop + auto-capture, same experience as
+     *  scanning a DHL label) to photograph a product, then reads its packaging text
+     *  on-device and uses the biggest legible line as a first guess at its name. */
+    private fun scanProductPhoto() {
+        val options = GmsDocumentScannerOptions.Builder()
+            .setGalleryImportAllowed(false)
+            .setPageLimit(1)
+            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_BASE)
+            .build()
+        GmsDocumentScanning.getClient(options).getStartScanIntent(this)
+            .addOnSuccessListener { sender ->
+                try {
+                    @Suppress("DEPRECATION")
+                    startIntentSenderForResult(sender, REQ_DOC_SCAN, null, 0, 0, 0)
+                } catch (e: Exception) {
+                    toast("تعذر فتح الماسح")
+                }
+            }
+            .addOnFailureListener { toast("تعذر فتح الماسح") }
+    }
+
+    private fun createScannedProduct(photoFile: String, suggestedName: String?) {
+        val now = System.currentTimeMillis()
+        val gid = java.util.UUID.randomUUID().toString()
+        val name = suggestedName?.replaceFirstChar { it.uppercase() } ?: ""
+        if (suggestedName == null) toast("لم يتم التعرف على اسم واضح، اكتبه يدوياً")
+        val draft = Product(0, name, 1, 0.0, null, now, now, gid, photoFile, "", Sync.who(this))
+        db.insert(draft)
+        Sync.push(this, draft)
+        showAdd(db.getByGid(gid) ?: draft)
+    }
 
     private fun scanBarcode(onValue: (String) -> Unit) {
         val opts = GmsBarcodeScannerOptions.Builder()
@@ -406,6 +463,7 @@ class MainActivity : Activity() {
         val clear = icon(Ic.CLOSE, 18, textSub) { search.setText("") }
         pill.addView(clear, lin(dp(40), dp(40)))
         pill.addView(icon(Ic.SCAN, 20, textSub) { scanToHome() }, lin(dp(40), dp(40)))
+        pill.addView(icon(Ic.CAMERA, 20, textSub) { scanProductPhoto() }, lin(dp(40), dp(40)))
         col.addView(pill, lin(MATCH, dp(54)).also { it.topMargin = dp(14) })
 
         val listHolder = FrameLayout(this)
