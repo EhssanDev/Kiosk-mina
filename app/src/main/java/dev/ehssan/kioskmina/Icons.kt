@@ -18,6 +18,8 @@ object Ic {
     const val GEAR = 7
     const val SCAN = 8
     const val IMAGE = 9
+    const val PDF = 10
+    const val TABLE = 11
 }
 
 class IconView(ctx: Context, var kind: Int, var tint: Int = Color.WHITE) : View(ctx) {
@@ -106,6 +108,27 @@ class IconView(ctx: Context, var kind: Int, var tint: Int = Color.WHITE) : View(
                 c.drawPath(path, p)
                 c.drawCircle(9f, 10f, 1.6f, p)
                 poly(c, 5f, 18f, 11f, 11f, 15f, 14.5f, 19f, 9.5f)
+            }
+            Ic.PDF -> {
+                path.reset()
+                path.moveTo(6f, 3f)
+                path.lineTo(14f, 3f)
+                path.lineTo(18f, 7f)
+                path.lineTo(18f, 21f)
+                path.lineTo(6f, 21f)
+                path.close()
+                c.drawPath(path, p)
+                poly(c, 14f, 3f, 14f, 7f, 18f, 7f)
+                poly(c, 8.5f, 12f, 15.5f, 12f)
+                poly(c, 8.5f, 15.5f, 15.5f, 15.5f)
+                poly(c, 8.5f, 19f, 13f, 19f)
+            }
+            Ic.TABLE -> {
+                path.reset()
+                path.addRoundRect(4f, 5f, 20f, 19f, 2.2f, 2.2f, Path.Direction.CW)
+                c.drawPath(path, p)
+                poly(c, 4f, 10.3f, 20f, 10.3f)
+                poly(c, 11f, 5f, 11f, 19f)
             }
         }
         c.restore()

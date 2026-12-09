@@ -104,7 +104,15 @@ object L {
         "متابعة" to arrayOf("Continue", "Fortfahren"),
         "فصل المزامنة عن هذا الجوال" to arrayOf("Disconnect sync from this phone", "Synchronisierung auf diesem Telefon trennen"),
         "تم الفصل" to arrayOf("Disconnected", "Getrennt"),
-        "تخطي (بدون مزامنة)" to arrayOf("Skip (no sync)", "Überspringen (keine Synchronisierung)")
+        "تخطي (بدون مزامنة)" to arrayOf("Skip (no sync)", "Überspringen (keine Synchronisierung)"),
+        "الاسم" to arrayOf("Name", "Name"),
+        "إضافة سريعة" to arrayOf("Quick add", "Schnell hinzufügen"),
+        "الاسم، الكمية، سعر البيع" to arrayOf("Name, qty, sell price", "Name, Menge, Verkaufspreis"),
+        "تصدير PDF" to arrayOf("Export PDF", "Als PDF exportieren"),
+        "لا توجد منتجات لتصديرها" to arrayOf("No products to export", "Keine Produkte zum Exportieren"),
+        "تعذر إنشاء ملف PDF" to arrayOf("Couldn't create the PDF file", "PDF-Datei konnte nicht erstellt werden"),
+        "مخزون الكشك ·" to arrayOf("Kiosk Stock ·", "Kiosk-Bestand ·"),
+        "الإجمالي" to arrayOf("Total", "Summe")
     )
 }
 

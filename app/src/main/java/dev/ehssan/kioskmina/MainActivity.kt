@@ -312,6 +312,31 @@ class MainActivity : Activity() {
 
     // ---------- home ----------
 
+    private fun exportPdf() {
+        val list = db.all()
+        if (list.isEmpty()) {
+            toast("لا توجد منتجات لتصديرها")
+            return
+        }
+        val file = Pdf.export(this, list)
+        if (file == null) {
+            toast("تعذر إنشاء ملف PDF")
+            return
+        }
+        val uri = FileProvider.getUriForFile(this, AUTH, file)
+        val i = Intent(Intent.ACTION_SEND)
+        i.type = "application/pdf"
+        i.putExtra(Intent.EXTRA_STREAM, uri)
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(i, L.t("تصدير PDF")))
+    }
+
+    // table column widths, shared by the header row, the product rows and the quick-add row
+    private val colThumb get() = dp(40)
+    private val colQty get() = dp(96)
+    private val colSell get() = dp(70)
+    private val colBuy get() = dp(70)
+
     private fun showHome() {
         backAction = null
         val screen = FrameLayout(this)
@@ -319,8 +344,7 @@ class MainActivity : Activity() {
         col.orientation = LinearLayout.VERTICAL
         col.setPadding(dp(16), dp(16), dp(16), 0)
 
-        val products = db.all()
-        val totalValue = products.sumOf { it.qty * it.sellPrice }
+        var products = db.all()
 
         val head = LinearLayout(this)
         head.orientation = LinearLayout.HORIZONTAL
@@ -328,14 +352,18 @@ class MainActivity : Activity() {
         val titleCol = LinearLayout(this)
         titleCol.orientation = LinearLayout.VERTICAL
         titleCol.addView(label("مخزون الكشك", 22f, textMain, true))
-        val subtitle = StringBuilder(L.count(products.size)).append("   ·   ").append(L.t("المجموع")).append(" ").append(fmt(totalValue))
-        if (Sync.enabled(this)) subtitle.append("   ·   ").append(L.t(syncState))
-        titleCol.addView(
-            label(subtitle.toString(), 13f, textSub),
-            lin(WRAP, WRAP).also { it.topMargin = dp(2) }
-        )
+        val subtitleLabel = label("", 13f, textSub)
+        fun updateSubtitle() {
+            val totalValue = products.sumOf { it.qty * it.sellPrice }
+            val subtitle = StringBuilder(L.count(products.size)).append("   ·   ").append(L.t("المجموع")).append(" ").append(fmt(totalValue))
+            if (Sync.enabled(this)) subtitle.append("   ·   ").append(L.t(syncState))
+            subtitleLabel.text = subtitle.toString()
+        }
+        updateSubtitle()
+        titleCol.addView(subtitleLabel, lin(WRAP, WRAP).also { it.topMargin = dp(2) })
         head.addView(titleCol, lin(0, WRAP, 1f))
-        head.addView(icon(Ic.GEAR, 20, textSub) { showSyncSetup() }, lin(dp(38), dp(38)))
+        head.addView(icon(Ic.PDF, 18, textSub) { exportPdf() }, lin(dp(36), dp(36)))
+        head.addView(icon(Ic.GEAR, 20, textSub) { showSyncSetup() }, lin(dp(36), dp(36)).also { it.marginStart = dp(4) })
         head.addView(icon(Ic.PLUS, 26, dark) { showAdd(null) }.also {
             it.background = rounded(amber, 22)
         }, lin(dp(44), dp(44)).also { it.marginStart = dp(6) })
@@ -364,8 +392,54 @@ class MainActivity : Activity() {
         pill.addView(icon(Ic.SCAN, 20, textSub) { scanToHome() }, lin(dp(40), dp(40)))
         col.addView(pill, lin(MATCH, dp(54)).also { it.topMargin = dp(14) })
 
+        // quick add row — type a product straight into the table without opening a screen
+        val quick = LinearLayout(this)
+        quick.orientation = LinearLayout.HORIZONTAL
+        quick.gravity = Gravity.CENTER_VERTICAL
+        quick.background = rounded(card, 14)
+        quick.setPadding(dp(10), dp(4), dp(6), dp(4))
+
+        fun quickField(hint: String, weight: Float, ltr: Boolean, numeric: Boolean, decimal: Boolean): EditText {
+            val e = EditText(this)
+            e.setSingleLine(true)
+            e.hint = L.t(hint)
+            e.textSize = 14f
+            e.setTextColor(textMain)
+            e.setHintTextColor(textSub)
+            e.setBackgroundColor(Color.TRANSPARENT)
+            e.setPadding(dp(8), 0, dp(8), 0)
+            e.inputType = when {
+                decimal -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                numeric -> InputType.TYPE_CLASS_NUMBER
+                else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            }
+            if (ltr) {
+                e.textDirection = View.TEXT_DIRECTION_LTR
+                e.gravity = Gravity.CENTER
+            }
+            quick.addView(e, lin(0, dp(44), weight))
+            return e
+        }
+        val qName = quickField("الاسم", 2f, false, false, false)
+        val qQty = quickField("الكمية", 1f, true, true, false)
+        val qSell = quickField("سعر البيع", 1f, true, true, true)
+        val qBuy = quickField("سعر الشراء", 1f, true, true, true)
+        col.addView(quick, lin(MATCH, WRAP).also { it.topMargin = dp(10) })
+
+        // table header
+        val tHead = LinearLayout(this)
+        tHead.orientation = LinearLayout.HORIZONTAL
+        tHead.gravity = Gravity.CENTER_VERTICAL
+        tHead.setPadding(dp(10), dp(10), dp(10), dp(6))
+        tHead.addView(View(this), lin(colThumb, WRAP))
+        tHead.addView(label("الاسم", 11f, textSub, true), lin(0, WRAP, 1f).also { it.marginStart = dp(10) })
+        tHead.addView(label("الكمية", 11f, textSub, true).also { it.gravity = Gravity.CENTER }, lin(colQty, WRAP))
+        tHead.addView(label("سعر البيع", 11f, textSub, true).also { it.gravity = Gravity.CENTER }, lin(colSell, WRAP))
+        tHead.addView(label("سعر الشراء", 11f, textSub, true).also { it.gravity = Gravity.CENTER }, lin(colBuy, WRAP))
+        col.addView(tHead, lin(MATCH, WRAP).also { it.topMargin = dp(10) })
+
         val listHolder = FrameLayout(this)
-        col.addView(listHolder, lin(MATCH, 0, 1f).also { it.topMargin = dp(10) })
+        col.addView(listHolder, lin(MATCH, 0, 1f))
 
         fun rebuildList() {
             listHolder.removeAllViews()
@@ -406,6 +480,34 @@ class MainActivity : Activity() {
             }
         })
 
+        val addBtn = icon(Ic.PLUS, 20, dark) {
+            val name = qName.text.toString().trim()
+            if (name.isEmpty()) {
+                toast("اكتب اسم المنتج")
+                return@icon
+            }
+            val sell = qSell.text.toString().trim().toDoubleOrNull()
+            if (sell == null) {
+                toast("اكتب سعر بيع صحيح")
+                return@icon
+            }
+            val qty = qQty.text.toString().trim().toIntOrNull() ?: 0
+            val buyText = qBuy.text.toString().trim()
+            val buy = if (buyText.isEmpty()) null else buyText.toDoubleOrNull()
+            val now = System.currentTimeMillis()
+            val gid = java.util.UUID.randomUUID().toString()
+            val p = Product(0, name, qty, sell, buy, now, now, gid, "", "", Sync.who(this))
+            db.insert(p)
+            Sync.push(this, p)
+            qName.setText(""); qQty.setText(""); qSell.setText(""); qBuy.setText("")
+            products = db.all()
+            updateSubtitle()
+            rebuildList()
+            qName.requestFocus()
+        }
+        addBtn.background = rounded(amber, 12)
+        quick.addView(addBtn, lin(dp(36), dp(36)).also { it.marginStart = dp(6) })
+
         homeRefresh = { showHome() }
         screen.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
         setScreen(screen)
@@ -423,7 +525,7 @@ class MainActivity : Activity() {
             row.orientation = LinearLayout.HORIZONTAL
             row.gravity = Gravity.CENTER_VERTICAL
             row.background = rounded(card, 14)
-            row.setPadding(dp(10), dp(10), dp(10), dp(10))
+            row.setPadding(dp(10), dp(8), dp(10), dp(8))
 
             val thumbBox = FrameLayout(this@MainActivity)
             thumbBox.background = rounded(chipBg, 10)
@@ -433,43 +535,43 @@ class MainActivity : Activity() {
                 thumbBox.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH))
                 Thumbs.load(this@MainActivity, p.photo, 160) { bmp -> if (bmp != null) iv.setImageBitmap(bmp) }
             } else {
-                thumbBox.addView(icon(Ic.IMAGE, 20, textSub), FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+                thumbBox.addView(icon(Ic.IMAGE, 18, textSub), FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
             }
-            row.addView(thumbBox, lin(dp(46), dp(46)))
+            row.addView(thumbBox, lin(colThumb, colThumb))
 
-            val textCol = LinearLayout(this@MainActivity)
-            textCol.orientation = LinearLayout.VERTICAL
-            textCol.addView(label(p.name, 16f, textMain, true))
-            val priceLine = StringBuilder()
-            priceLine.append(L.t("سعر البيع")).append(": ").append(fmt(p.sellPrice))
-            if (p.buyPrice != null) {
-                priceLine.append("   ·   ").append(L.t("سعر الشراء")).append(": ").append(fmt(p.buyPrice!!))
-            }
-            textCol.addView(
-                label(priceLine.toString(), 13f, textSub).also { it.textDirection = View.TEXT_DIRECTION_LTR; it.gravity = Gravity.START },
-                lin(WRAP, WRAP).also { it.topMargin = dp(3) }
+            row.addView(
+                label(p.name, 15f, textMain, true),
+                lin(0, WRAP, 1f).also { it.marginStart = dp(10) }
             )
-            row.addView(textCol, lin(0, WRAP, 1f).also { it.marginStart = dp(10) })
 
             val stepper = LinearLayout(this@MainActivity)
             stepper.orientation = LinearLayout.HORIZONTAL
             stepper.gravity = Gravity.CENTER_VERTICAL
             stepper.background = rounded(chipBg, 14)
             stepper.setPadding(dp(4), dp(4), dp(4), dp(4))
-            stepper.addView(icon(Ic.MINUS, 16, textMain) { adjustQty(p, -1) }, lin(dp(32), dp(32)))
-            val qtyLabel = label(p.qty.toString(), 15f, textMain, true)
+            stepper.addView(icon(Ic.MINUS, 14, textMain) { adjustQty(p, -1) }, lin(dp(28), dp(28)))
+            val qtyLabel = label(p.qty.toString(), 14f, textMain, true)
             qtyLabel.gravity = Gravity.CENTER
             qtyLabel.textDirection = View.TEXT_DIRECTION_LTR
-            stepper.addView(qtyLabel, lin(dp(34), WRAP))
-            stepper.addView(icon(Ic.PLUS, 16, textMain) { adjustQty(p, 1) }, lin(dp(32), dp(32)))
-            row.addView(stepper, lin(WRAP, WRAP).also { it.marginStart = dp(10) })
+            stepper.addView(qtyLabel, lin(dp(28), WRAP))
+            stepper.addView(icon(Ic.PLUS, 14, textMain) { adjustQty(p, 1) }, lin(dp(28), dp(28)))
+            row.addView(stepper, lin(colQty, WRAP))
+
+            row.addView(
+                label(fmt(p.sellPrice), 13f, textSub).also { it.textDirection = View.TEXT_DIRECTION_LTR; it.gravity = Gravity.CENTER },
+                lin(colSell, WRAP)
+            )
+            row.addView(
+                label(p.buyPrice?.let { fmt(it) } ?: "—", 13f, textSub).also { it.textDirection = View.TEXT_DIRECTION_LTR; it.gravity = Gravity.CENTER },
+                lin(colBuy, WRAP)
+            )
 
             row.setOnClickListener { showAdd(p) }
             row.setOnLongClickListener { deleteProduct(p); true }
 
             val wrapper = FrameLayout(this@MainActivity)
             wrapper.addView(row, FrameLayout.LayoutParams(MATCH, WRAP))
-            wrapper.setPadding(0, 0, 0, dp(10))
+            wrapper.setPadding(0, 0, 0, dp(8))
             return wrapper
         }
     }
