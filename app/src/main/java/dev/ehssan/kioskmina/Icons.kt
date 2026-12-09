@@ -28,6 +28,17 @@ class IconView(ctx: Context, var kind: Int, var tint: Int = Color.WHITE) : View(
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
+    // A bare View reports a suggested size of 0, so wrap_content would otherwise
+    // collapse this icon to nothing. Always report a real size based on iconDp.
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val d = resources.displayMetrics.density * iconDp / 24f
+        val wanted = (24f * d).toInt().coerceAtLeast(1)
+        setMeasuredDimension(
+            resolveSize(wanted, widthMeasureSpec),
+            resolveSize(wanted, heightMeasureSpec)
+        )
+    }
+
     private fun poly(c: Canvas, vararg pts: Float) {
         path.reset()
         path.moveTo(pts[0], pts[1])

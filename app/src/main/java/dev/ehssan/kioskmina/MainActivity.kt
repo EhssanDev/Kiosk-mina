@@ -384,12 +384,6 @@ class MainActivity : Activity() {
         startActivity(Intent.createChooser(i, L.t("تصدير PDF")))
     }
 
-    // table column widths, shared by the header row, the product rows and the quick-add row
-    private val colThumb get() = dp(40)
-    private val colQty get() = dp(96)
-    private val colSell get() = dp(70)
-    private val colBuy get() = dp(70)
-
     private fun showHome() {
         backAction = null
         val screen = FrameLayout(this)
@@ -483,21 +477,8 @@ class MainActivity : Activity() {
         val qBuy = quickField("سعر الشراء", 1f, true, true, true)
         col.addView(quick, lin(MATCH, WRAP))
 
-        // table header
-        val tHead = LinearLayout(this)
-        tHead.orientation = LinearLayout.HORIZONTAL
-        tHead.gravity = Gravity.CENTER_VERTICAL
-        tHead.background = rounded(Color.rgb(24, 27, 35), 10)
-        tHead.setPadding(dp(10), dp(10), dp(10), dp(10))
-        tHead.addView(View(this), lin(colThumb, WRAP))
-        tHead.addView(label("الاسم", 11f, textSub, true), lin(0, WRAP, 1f).also { it.marginStart = dp(10) })
-        tHead.addView(label("الكمية", 11f, textSub, true).also { it.gravity = Gravity.CENTER }, lin(colQty, WRAP))
-        tHead.addView(label("سعر البيع", 11f, textSub, true).also { it.gravity = Gravity.CENTER }, lin(colSell, WRAP))
-        tHead.addView(label("سعر الشراء", 11f, textSub, true).also { it.gravity = Gravity.CENTER }, lin(colBuy, WRAP))
-        col.addView(tHead, lin(MATCH, WRAP).also { it.topMargin = dp(18) })
-
         val listHolder = FrameLayout(this)
-        col.addView(listHolder, lin(MATCH, 0, 1f).also { it.topMargin = dp(8) })
+        col.addView(listHolder, lin(MATCH, 0, 1f).also { it.topMargin = dp(18) })
 
         fun rebuildList() {
             listHolder.removeAllViews()
@@ -579,11 +560,16 @@ class MainActivity : Activity() {
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val p = items[position]
 
-            val row = LinearLayout(this@MainActivity)
-            row.orientation = LinearLayout.HORIZONTAL
-            row.gravity = Gravity.CENTER_VERTICAL
-            row.background = rounded(card, 14)
-            row.setPadding(dp(10), dp(8), dp(10), dp(8))
+            // outer card: a simple two-line layout (name + stepper on top, prices below) —
+            // avoids rigid fixed-width columns, which don't survive every screen size reliably.
+            val card2 = LinearLayout(this@MainActivity)
+            card2.orientation = LinearLayout.VERTICAL
+            card2.background = rounded(card, 14)
+            card2.setPadding(dp(12), dp(10), dp(12), dp(10))
+
+            val topRow = LinearLayout(this@MainActivity)
+            topRow.orientation = LinearLayout.HORIZONTAL
+            topRow.gravity = Gravity.CENTER_VERTICAL
 
             val thumbBox = FrameLayout(this@MainActivity)
             thumbBox.background = rounded(chipBg, 10)
@@ -593,12 +579,14 @@ class MainActivity : Activity() {
                 thumbBox.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH))
                 Thumbs.load(this@MainActivity, p.photo, 160) { bmp -> if (bmp != null) iv.setImageBitmap(bmp) }
             } else {
-                thumbBox.addView(icon(Ic.IMAGE, 18, textSub), FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+                val ph = IconView(this@MainActivity, Ic.IMAGE, textSub)
+                ph.iconDp = 18
+                thumbBox.addView(ph, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
             }
-            row.addView(thumbBox, lin(colThumb, colThumb))
+            topRow.addView(thumbBox, lin(dp(40), dp(40)))
 
-            row.addView(
-                label(p.name, 15f, textMain, true),
+            topRow.addView(
+                label(p.name, 16f, textMain, true),
                 lin(0, WRAP, 1f).also { it.marginStart = dp(10) }
             )
 
@@ -607,29 +595,34 @@ class MainActivity : Activity() {
             stepper.gravity = Gravity.CENTER_VERTICAL
             stepper.background = rounded(chipBg, 14)
             stepper.setPadding(dp(4), dp(4), dp(4), dp(4))
-            stepper.addView(icon(Ic.MINUS, 14, textMain) { adjustQty(p, -1) }, lin(dp(28), dp(28)))
-            val qtyLabel = label(p.qty.toString(), 14f, textMain, true)
+            stepper.addView(icon(Ic.MINUS, 16, textMain) { adjustQty(p, -1) }, lin(dp(30), dp(30)))
+            val qtyLabel = label(p.qty.toString(), 15f, textMain, true)
             qtyLabel.gravity = Gravity.CENTER
             qtyLabel.textDirection = View.TEXT_DIRECTION_LTR
-            stepper.addView(qtyLabel, lin(dp(28), WRAP))
-            stepper.addView(icon(Ic.PLUS, 14, textMain) { adjustQty(p, 1) }, lin(dp(28), dp(28)))
-            row.addView(stepper, lin(colQty, WRAP))
+            stepper.addView(qtyLabel, lin(dp(32), WRAP))
+            stepper.addView(icon(Ic.PLUS, 16, textMain) { adjustQty(p, 1) }, lin(dp(30), dp(30)))
+            topRow.addView(stepper, lin(WRAP, WRAP).also { it.marginStart = dp(10) })
 
-            row.addView(
-                label(fmt(p.sellPrice), 13f, textSub).also { it.textDirection = View.TEXT_DIRECTION_LTR; it.gravity = Gravity.CENTER },
-                lin(colSell, WRAP)
-            )
-            row.addView(
-                label(p.buyPrice?.let { fmt(it) } ?: "—", 13f, textSub).also { it.textDirection = View.TEXT_DIRECTION_LTR; it.gravity = Gravity.CENTER },
-                lin(colBuy, WRAP)
+            card2.addView(topRow, lin(MATCH, WRAP))
+
+            val priceLine = StringBuilder()
+            priceLine.append(L.t("سعر البيع")).append(": ").append(fmt(p.sellPrice))
+            priceLine.append("   ·   ").append(L.t("سعر الشراء")).append(": ")
+            priceLine.append(p.buyPrice?.let { fmt(it) } ?: "—")
+            card2.addView(
+                label(priceLine.toString(), 13f, textSub).also {
+                    it.textDirection = View.TEXT_DIRECTION_LTR
+                    it.gravity = Gravity.START
+                },
+                lin(WRAP, WRAP).also { it.topMargin = dp(6); it.marginStart = dp(50) }
             )
 
-            row.setOnClickListener { showAdd(p) }
-            row.setOnLongClickListener { deleteProduct(p); true }
+            card2.setOnClickListener { showAdd(p) }
+            card2.setOnLongClickListener { deleteProduct(p); true }
 
             val wrapper = FrameLayout(this@MainActivity)
-            wrapper.addView(row, FrameLayout.LayoutParams(MATCH, WRAP))
-            wrapper.setPadding(0, 0, 0, dp(8))
+            wrapper.addView(card2, FrameLayout.LayoutParams(MATCH, WRAP))
+            wrapper.setPadding(0, 0, 0, dp(10))
             return wrapper
         }
     }

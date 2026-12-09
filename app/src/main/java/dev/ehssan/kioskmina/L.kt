@@ -120,7 +120,13 @@ object L {
         ),
         "جارٍ تحليل الصورة..." to arrayOf("Analyzing photo...", "Foto wird analysiert..."),
         "تعذر تحليل الصورة" to arrayOf("Couldn't analyze the photo", "Foto konnte nicht analysiert werden"),
-        "إضافة بالصورة" to arrayOf("Add by photo", "Per Foto hinzufügen")
+        "إضافة بالصورة" to arrayOf("Add by photo", "Per Foto hinzufügen"),
+        "تعذر تشغيل المزامنة" to arrayOf("Couldn't start sync", "Synchronisierung konnte nicht gestartet werden"),
+        "جارٍ الاتصال..." to arrayOf("Connecting...", "Verbindung wird hergestellt..."),
+        "تحتاج إنترنت لأول اتصال" to arrayOf("Needs internet for the first connection", "Für die erste Verbindung ist Internet nötig"),
+        "متصل" to arrayOf("Connected", "Verbunden"),
+        "غير متصل" to arrayOf("Offline", "Offline"),
+        "غير متصل (يعمل محلياً)" to arrayOf("Offline (working locally)", "Offline (arbeitet lokal)")
     )
 }
 
