@@ -2,13 +2,11 @@ package dev.ehssan.kioskmina
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.ClipData
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.provider.MediaStore
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -31,7 +29,6 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
-import java.io.File
 import java.util.Locale
 
 class MainActivity : Activity() {
@@ -69,6 +66,7 @@ class MainActivity : Activity() {
     private var draftPhoto = ""
     private var photoPreview: ImageView? = null
     private var photoButtons: LinearLayout? = null
+    private var draftNameEt: EditText? = null
 
     // ---------- helpers ----------
 
@@ -77,6 +75,9 @@ class MainActivity : Activity() {
     private fun toast(s: String) = Toast.makeText(this, L.t(s), Toast.LENGTH_SHORT).show()
 
     private fun fmt(n: Double): String = String.format(Locale.US, "%.2f", n)
+
+    /** Same as [fmt] but with the currency symbol, for anywhere a price is only read, never edited. */
+    private fun fmtEuro(n: Double): String = fmt(n) + " €"
 
     private fun rounded(color: Int, r: Int): GradientDrawable {
         val d = GradientDrawable()
@@ -151,6 +152,33 @@ class MainActivity : Activity() {
             e.gravity = Gravity.START or Gravity.CENTER_VERTICAL
         }
         parent.addView(e, lin(MATCH, dp(50)))
+        return e
+    }
+
+    /** A money input: the same look as [field], but with a fixed "€" shown inside the
+     *  box so the currency is always visible while still leaving a plain number to parse. */
+    private fun priceField(parent: LinearLayout, hint: String): EditText {
+        val l = label(hint, 12f, textSub, true)
+        l.setPadding(dp(4), dp(14), dp(4), dp(6))
+        parent.addView(l)
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.background = rounded(card, 14)
+        row.setPadding(dp(14), 0, dp(14), 0)
+        val e = EditText(this)
+        e.setSingleLine(true)
+        e.textSize = 16f
+        e.setTextColor(textMain)
+        e.setHintTextColor(textSub)
+        e.setBackgroundColor(Color.TRANSPARENT)
+        e.setPadding(0, 0, 0, 0)
+        e.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        e.textDirection = View.TEXT_DIRECTION_LTR
+        e.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        row.addView(e, lin(0, dp(50), 1f))
+        row.addView(label("€", 15f, textSub, true))
+        parent.addView(row, lin(MATCH, dp(50)))
         return e
     }
 
@@ -244,7 +272,11 @@ class MainActivity : Activity() {
         if (resultCode != RESULT_OK) return
         when (requestCode) {
             REQ_PHOTO -> {
-                val uri = FileProvider.getUriForFile(this, AUTH, File(cacheDir, "cap.jpg"))
+                val uri = docScanUri(data)
+                if (uri == null) {
+                    toast("تعذر الحصول على الصورة")
+                    return
+                }
                 val saved = Img.saveScaled(this, uri, "prod")
                 if (saved == null) {
                     toast("تعذر حفظ الصورة")
@@ -253,10 +285,21 @@ class MainActivity : Activity() {
                 if (draftPhoto.isNotEmpty()) Img.file(this, draftPhoto).delete()
                 draftPhoto = saved
                 refreshPhotoUi()
+                val nameField = draftNameEt
+                if (nameField != null && nameField.text.isNullOrBlank()) {
+                    toast("جارٍ قراءة النص على المنتج...")
+                    val bmp = Img.decode(Img.file(this, saved), 700)
+                    if (bmp != null) {
+                        Ocr.guessName(bmp) { name ->
+                            if (name != null && nameField.text.isNullOrBlank()) {
+                                nameField.setText(name.replaceFirstChar { c -> c.uppercase() })
+                            }
+                        }
+                    }
+                }
             }
             REQ_DOC_SCAN -> {
-                val result = GmsDocumentScanningResult.fromActivityResultIntent(data)
-                val uri = result?.pages?.firstOrNull()?.imageUri
+                val uri = docScanUri(data)
                 if (uri == null) {
                     toast("تعذر الحصول على الصورة")
                     return
@@ -277,28 +320,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun takePhotoInto(reqCode: Int) {
-        val f = File(cacheDir, "cap.jpg")
-        f.delete()
-        val uri = FileProvider.getUriForFile(this, AUTH, f)
-        val i = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-        i.putExtra(MediaStore.EXTRA_OUTPUT, uri)
-        i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        i.clipData = ClipData.newRawUri("", uri)
-        try {
-            @Suppress("DEPRECATION")
-            startActivityForResult(i, reqCode)
-        } catch (e: Exception) {
-            toast("لا يوجد تطبيق كاميرا")
-        }
-    }
-
-    private fun takePhoto() = takePhotoInto(REQ_PHOTO)
+    private fun docScanUri(data: Intent?) =
+        GmsDocumentScanningResult.fromActivityResultIntent(data)?.pages?.firstOrNull()?.imageUri
 
     /** Opens Google's document-scanner UI (crop + auto-capture, same experience as
-     *  scanning a DHL label) to photograph a product, then reads its packaging text
-     *  on-device and uses the biggest legible line as a first guess at its name. */
-    private fun scanProductPhoto() {
+     *  scanning a DHL label) to photograph a product. */
+    private fun startDocScan(reqCode: Int) {
         val options = GmsDocumentScannerOptions.Builder()
             .setGalleryImportAllowed(false)
             .setPageLimit(1)
@@ -309,13 +336,19 @@ class MainActivity : Activity() {
             .addOnSuccessListener { sender ->
                 try {
                     @Suppress("DEPRECATION")
-                    startIntentSenderForResult(sender, REQ_DOC_SCAN, null, 0, 0, 0)
+                    startIntentSenderForResult(sender, reqCode, null, 0, 0, 0)
                 } catch (e: Exception) {
                     toast("تعذر فتح الماسح")
                 }
             }
             .addOnFailureListener { toast("تعذر فتح الماسح") }
     }
+
+    private fun takePhoto() = startDocScan(REQ_PHOTO)
+
+    /** Reads the packaging text on-device after the scan and uses the biggest legible
+     *  line as a first guess at the product's name. */
+    private fun scanProductPhoto() = startDocScan(REQ_DOC_SCAN)
 
     private fun createScannedProduct(photoFile: String, suggestedName: String?) {
         val now = System.currentTimeMillis()
@@ -412,6 +445,7 @@ class MainActivity : Activity() {
 
     private fun showHome() {
         backAction = null
+        draftNameEt = null
         val screen = FrameLayout(this)
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
@@ -428,7 +462,7 @@ class MainActivity : Activity() {
         val subtitleLabel = label("", 13f, textSub)
         fun updateSubtitle() {
             val totalValue = products.sumOf { it.qty * it.sellPrice }
-            val subtitle = StringBuilder(L.count(products.size)).append("   ·   ").append(L.t("المجموع")).append(" ").append(fmt(totalValue))
+            val subtitle = StringBuilder(L.count(products.size)).append("   ·   ").append(L.t("المجموع")).append(" ").append(fmtEuro(totalValue))
             if (Sync.enabled(this)) subtitle.append("   ·   ").append(L.t(syncState))
             subtitleLabel.text = subtitle.toString()
         }
@@ -567,9 +601,9 @@ class MainActivity : Activity() {
             card2.addView(topRow, lin(MATCH, WRAP))
 
             val priceLine = StringBuilder()
-            priceLine.append(L.t("سعر البيع")).append(": ").append(fmt(p.sellPrice))
+            priceLine.append(L.t("سعر البيع")).append(": ").append(fmtEuro(p.sellPrice))
             priceLine.append("   ·   ").append(L.t("سعر الشراء")).append(": ")
-            priceLine.append(p.buyPrice?.let { fmt(it) } ?: "—")
+            priceLine.append(p.buyPrice?.let { fmtEuro(it) } ?: "—")
             card2.addView(
                 label(priceLine.toString(), 13f, textSub).also {
                     it.textDirection = View.TEXT_DIRECTION_LTR
@@ -627,14 +661,15 @@ class MainActivity : Activity() {
 
         val nameEt = field(col, "اسم المنتج *", ltr = false)
         nameEt.setText(edit?.name ?: "")
+        draftNameEt = nameEt
 
         val qtyEt = field(col, "الكمية", ltr = true, numeric = true)
         qtyEt.setText((edit?.qty ?: 0).toString())
 
-        val sellEt = field(col, "سعر البيع *", ltr = true, numeric = true, decimal = true)
+        val sellEt = priceField(col, "سعر البيع *")
         sellEt.setText(edit?.let { fmt(it.sellPrice) } ?: "")
 
-        val buyEt = field(col, "سعر الشراء (اختياري)", ltr = true, numeric = true, decimal = true)
+        val buyEt = priceField(col, "سعر الشراء (اختياري)")
         buyEt.setText(edit?.buyPrice?.let { fmt(it) } ?: "")
 
         val barcodeLabel = label("الباركود", 12f, textSub, true)

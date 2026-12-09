@@ -97,13 +97,15 @@ object Pdf {
             drawHeaderRow()
         }
 
+        fun money(n: Double) = String.format(Locale.US, "%.2f", n) + " €"
+
         var totalValue = 0.0
         for (p in products) {
             totalValue += p.qty * p.sellPrice
             val nameL = cellLayout(p.name, colNameW, cellPaint)
             val qtyL = cellLayout(p.qty.toString(), colQtyW, cellPaint)
-            val sellL = cellLayout(String.format(Locale.US, "%.2f", p.sellPrice), colSellW, cellPaint)
-            val buyL = cellLayout(p.buyPrice?.let { String.format(Locale.US, "%.2f", it) } ?: "—", colBuyW, cellPaint)
+            val sellL = cellLayout(money(p.sellPrice), colSellW, cellPaint)
+            val buyL = cellLayout(p.buyPrice?.let { money(it) } ?: "—", colBuyW, cellPaint)
             val rowH = maxOf(nameL.height, qtyL.height, sellL.height, buyL.height) + 10f
 
             if (y + rowH > PAGE_H - MARGIN) newPage()
@@ -119,7 +121,7 @@ object Pdf {
         y += 14f
         if (y > PAGE_H - MARGIN) newPage()
         val totalL = cellLayout(
-            L.t("الإجمالي") + ": " + String.format(Locale.US, "%.2f", totalValue),
+            L.t("الإجمالي") + ": " + money(totalValue),
             PAGE_W - 2 * MARGIN, headerPaint
         )
         canvas.save(); canvas.translate(MARGIN, y); totalL.draw(canvas); canvas.restore()
