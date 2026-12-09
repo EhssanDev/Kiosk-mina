@@ -2,10 +2,13 @@ package dev.ehssan.kioskmina
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.provider.MediaStore
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -15,11 +18,17 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.FileProvider
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import java.io.File
 import java.util.Locale
 
 class MainActivity : Activity() {
@@ -27,6 +36,8 @@ class MainActivity : Activity() {
     companion object {
         const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+        const val AUTH = "dev.ehssan.kioskmina.files"
+        const val REQ_PHOTO = 501
     }
 
     private val bg = Color.rgb(18, 20, 26)
@@ -48,6 +59,12 @@ class MainActivity : Activity() {
     private var pendingScrollPos = 0
     private var pendingScrollTop = 0
     private var restoreScrollNext = false
+    private var syncState = ""
+
+    // state for the screen currently open in showAdd()
+    private var draftPhoto = ""
+    private var photoPreview: ImageView? = null
+    private var photoButtons: LinearLayout? = null
 
     // ---------- helpers ----------
 
@@ -89,6 +106,15 @@ class MainActivity : Activity() {
         t.gravity = Gravity.CENTER
         t.background = rounded(amber, 16)
         t.setPadding(dp(18), dp(15), dp(18), dp(15))
+        t.setOnClickListener { onClick() }
+        return t
+    }
+
+    private fun secondary(text: String, onClick: () -> Unit): TextView {
+        val t = label(text, 15f, textMain, true)
+        t.gravity = Gravity.CENTER
+        t.background = rounded(chipBg, 16)
+        t.setPadding(dp(18), dp(14), dp(18), dp(14))
         t.setOnClickListener { onClick() }
         return t
     }
@@ -140,12 +166,18 @@ class MainActivity : Activity() {
         content.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
     }
 
+    private fun touch(p: Product) {
+        p.updated = System.currentTimeMillis()
+        p.by = Sync.who(this)
+        db.update(p)
+        Sync.push(this, p)
+    }
+
     private fun adjustQty(p: Product, delta: Int) {
         val newQty = p.qty + delta
         if (newQty < 0) return
         p.qty = newQty
-        p.updated = System.currentTimeMillis()
-        db.update(p)
+        touch(p)
         captureScroll()
         homeRefresh?.invoke()
     }
@@ -154,7 +186,9 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .msg(L.deleteConfirm(p.name))
             .setPositiveButton(L.t("حذف")) { _, _ ->
+                if (p.photo.isNotEmpty()) Img.file(this, p.photo).delete()
                 db.delete(p.id)
+                Sync.remove(this, p)
                 toast("تم الحذف")
                 showHome()
             }
@@ -176,12 +210,104 @@ class MainActivity : Activity() {
         setContentView(content)
 
         showHome()
+        if (Sync.enabled(this)) startSync() else if (!Sync.skipped(this)) showSyncSetup()
+    }
+
+    private fun startSync() {
+        Sync.onChange = { homeRefresh?.invoke() }
+        Sync.onNewProduct = { p -> toast(L.newProduct(p.name, p.by)) }
+        Sync.onState = { s -> syncState = s }
+        Sync.start(this, db)
+    }
+
+    override fun onDestroy() {
+        Sync.onChange = null
+        Sync.onNewProduct = null
+        Sync.onState = null
+        Sync.stop()
+        super.onDestroy()
     }
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         val b = backAction
         if (b != null) b() else moveTaskToBack(true)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_PHOTO || resultCode != RESULT_OK) return
+        val uri = FileProvider.getUriForFile(this, AUTH, File(cacheDir, "cap.jpg"))
+        val saved = Img.saveScaled(this, uri, "prod")
+        if (saved == null) {
+            toast("تعذر حفظ الصورة")
+            return
+        }
+        if (draftPhoto.isNotEmpty()) Img.file(this, draftPhoto).delete()
+        draftPhoto = saved
+        refreshPhotoUi()
+    }
+
+    private fun takePhoto() {
+        val f = File(cacheDir, "cap.jpg")
+        f.delete()
+        val uri = FileProvider.getUriForFile(this, AUTH, f)
+        val i = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+        i.putExtra(MediaStore.EXTRA_OUTPUT, uri)
+        i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        i.clipData = ClipData.newRawUri("", uri)
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(i, REQ_PHOTO)
+        } catch (e: Exception) {
+            toast("لا يوجد تطبيق كاميرا")
+        }
+    }
+
+    private fun scanBarcode(onValue: (String) -> Unit) {
+        val opts = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
+            .enableAutoZoom()
+            .build()
+        GmsBarcodeScanning.getClient(this, opts).startScan()
+            .addOnSuccessListener { b ->
+                val v = b.rawValue
+                if (v != null) onValue(v)
+            }
+            .addOnFailureListener { toast("تعذر فتح ماسح الباركود") }
+    }
+
+    private fun scanToHome() {
+        scanBarcode { value ->
+            val existing = db.getByBarcode(value)
+            if (existing != null) showAdd(existing) else showAdd(null, prefillBarcode = value)
+        }
+    }
+
+    private fun refreshPhotoUi() {
+        val iv = photoPreview ?: return
+        if (draftPhoto.isEmpty()) {
+            iv.setImageDrawable(null)
+        } else {
+            Thumbs.load(this, draftPhoto, 400) { bmp -> if (bmp != null) iv.setImageBitmap(bmp) }
+        }
+        photoButtons?.let { buildPhotoButtons(it) }
+    }
+
+    private fun buildPhotoButtons(row: LinearLayout) {
+        row.removeAllViews()
+        row.addView(chip(if (draftPhoto.isEmpty()) "التقط صورة" else "تغيير الصورة") { takePhoto() })
+        if (draftPhoto.isNotEmpty()) {
+            row.addView(
+                chip("إزالة الصورة", Color.rgb(120, 40, 40)) {
+                    Img.file(this, draftPhoto).delete()
+                    draftPhoto = ""
+                    refreshPhotoUi()
+                },
+                lin(WRAP, WRAP).also { it.marginStart = dp(10) }
+            )
+        }
     }
 
     // ---------- home ----------
@@ -202,17 +328,20 @@ class MainActivity : Activity() {
         val titleCol = LinearLayout(this)
         titleCol.orientation = LinearLayout.VERTICAL
         titleCol.addView(label("مخزون الكشك", 22f, textMain, true))
+        val subtitle = StringBuilder(L.count(products.size)).append("   ·   ").append(L.t("المجموع")).append(" ").append(fmt(totalValue))
+        if (Sync.enabled(this)) subtitle.append("   ·   ").append(L.t(syncState))
         titleCol.addView(
-            label(L.count(products.size) + "   ·   " + L.t("المجموع") + " " + fmt(totalValue), 13f, textSub),
+            label(subtitle.toString(), 13f, textSub),
             lin(WRAP, WRAP).also { it.topMargin = dp(2) }
         )
         head.addView(titleCol, lin(0, WRAP, 1f))
+        head.addView(icon(Ic.GEAR, 20, textSub) { showSyncSetup() }, lin(dp(38), dp(38)))
         head.addView(icon(Ic.PLUS, 26, dark) { showAdd(null) }.also {
             it.background = rounded(amber, 22)
-        }, lin(dp(44), dp(44)))
+        }, lin(dp(44), dp(44)).also { it.marginStart = dp(6) })
         col.addView(head)
 
-        // search
+        // search + scan
         val pill = LinearLayout(this)
         pill.orientation = LinearLayout.HORIZONTAL
         pill.gravity = Gravity.CENTER_VERTICAL
@@ -232,6 +361,7 @@ class MainActivity : Activity() {
         pill.addView(search, lin(0, dp(52), 1f))
         val clear = icon(Ic.CLOSE, 18, textSub) { search.setText("") }
         pill.addView(clear, lin(dp(40), dp(40)))
+        pill.addView(icon(Ic.SCAN, 20, textSub) { scanToHome() }, lin(dp(40), dp(40)))
         col.addView(pill, lin(MATCH, dp(54)).also { it.topMargin = dp(14) })
 
         val listHolder = FrameLayout(this)
@@ -293,7 +423,19 @@ class MainActivity : Activity() {
             row.orientation = LinearLayout.HORIZONTAL
             row.gravity = Gravity.CENTER_VERTICAL
             row.background = rounded(card, 14)
-            row.setPadding(dp(14), dp(12), dp(10), dp(12))
+            row.setPadding(dp(10), dp(10), dp(10), dp(10))
+
+            val thumbBox = FrameLayout(this@MainActivity)
+            thumbBox.background = rounded(chipBg, 10)
+            if (p.photo.isNotEmpty()) {
+                val iv = ImageView(this@MainActivity)
+                iv.scaleType = ImageView.ScaleType.CENTER_CROP
+                thumbBox.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH))
+                Thumbs.load(this@MainActivity, p.photo, 160) { bmp -> if (bmp != null) iv.setImageBitmap(bmp) }
+            } else {
+                thumbBox.addView(icon(Ic.IMAGE, 20, textSub), FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+            }
+            row.addView(thumbBox, lin(dp(46), dp(46)))
 
             val textCol = LinearLayout(this@MainActivity)
             textCol.orientation = LinearLayout.VERTICAL
@@ -307,7 +449,7 @@ class MainActivity : Activity() {
                 label(priceLine.toString(), 13f, textSub).also { it.textDirection = View.TEXT_DIRECTION_LTR; it.gravity = Gravity.START },
                 lin(WRAP, WRAP).also { it.topMargin = dp(3) }
             )
-            row.addView(textCol, lin(0, WRAP, 1f))
+            row.addView(textCol, lin(0, WRAP, 1f).also { it.marginStart = dp(10) })
 
             val stepper = LinearLayout(this@MainActivity)
             stepper.orientation = LinearLayout.HORIZONTAL
@@ -334,8 +476,9 @@ class MainActivity : Activity() {
 
     // ---------- add / edit ----------
 
-    private fun showAdd(edit: Product?) {
+    private fun showAdd(edit: Product?, prefillBarcode: String = "") {
         backAction = { showHome() }
+        draftPhoto = edit?.photo ?: ""
         val screen = FrameLayout(this)
         val scroll = ScrollView(this)
         val col = LinearLayout(this)
@@ -352,6 +495,22 @@ class MainActivity : Activity() {
         )
         col.addView(head)
 
+        // photo
+        val photoRow = LinearLayout(this)
+        photoRow.orientation = LinearLayout.HORIZONTAL
+        photoRow.gravity = Gravity.CENTER_VERTICAL
+        val preview = ImageView(this)
+        preview.scaleType = ImageView.ScaleType.CENTER_CROP
+        preview.background = rounded(card, 14)
+        photoPreview = preview
+        photoRow.addView(preview, lin(dp(74), dp(74)))
+        val btnCol = LinearLayout(this)
+        btnCol.orientation = LinearLayout.HORIZONTAL
+        photoButtons = btnCol
+        photoRow.addView(btnCol, lin(WRAP, WRAP).also { it.marginStart = dp(14) })
+        col.addView(photoRow, lin(MATCH, WRAP).also { it.topMargin = dp(16) })
+        refreshPhotoUi()
+
         val nameEt = field(col, "اسم المنتج *", ltr = false)
         nameEt.setText(edit?.name ?: "")
 
@@ -363,6 +522,28 @@ class MainActivity : Activity() {
 
         val buyEt = field(col, "سعر الشراء (اختياري)", ltr = true, numeric = true, decimal = true)
         buyEt.setText(edit?.buyPrice?.let { fmt(it) } ?: "")
+
+        val barcodeLabel = label("الباركود", 12f, textSub, true)
+        barcodeLabel.setPadding(dp(4), dp(14), dp(4), dp(6))
+        col.addView(barcodeLabel)
+        val barcodeRow = LinearLayout(this)
+        barcodeRow.orientation = LinearLayout.HORIZONTAL
+        barcodeRow.gravity = Gravity.CENTER_VERTICAL
+        val barcodeEt = EditText(this)
+        barcodeEt.setSingleLine(true)
+        barcodeEt.textSize = 16f
+        barcodeEt.setTextColor(textMain)
+        barcodeEt.setHintTextColor(textSub)
+        barcodeEt.background = rounded(card, 14)
+        barcodeEt.setPadding(dp(14), 0, dp(14), 0)
+        barcodeEt.textDirection = View.TEXT_DIRECTION_LTR
+        barcodeEt.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        barcodeEt.setText(if (edit != null) edit.barcode else prefillBarcode)
+        barcodeRow.addView(barcodeEt, lin(0, dp(50), 1f))
+        barcodeRow.addView(icon(Ic.SCAN, 22, textSub) {
+            scanBarcode { v -> barcodeEt.setText(v) }
+        }.also { it.background = rounded(chipBg, 12) }, lin(dp(50), dp(50)).also { it.marginStart = dp(8) })
+        col.addView(barcodeRow)
 
         col.addView(primary("حفظ") {
             val name = nameEt.text.toString().trim()
@@ -378,17 +559,28 @@ class MainActivity : Activity() {
             val qty = qtyEt.text.toString().trim().toIntOrNull() ?: 0
             val buyText = buyEt.text.toString().trim()
             val buy = if (buyText.isEmpty()) null else buyText.toDoubleOrNull()
+            val barcode = barcodeEt.text.toString().trim()
             val now = System.currentTimeMillis()
+            val who = Sync.who(this)
+            val toSave: Product
             if (edit != null) {
                 edit.name = name
                 edit.qty = qty
                 edit.sellPrice = sell
                 edit.buyPrice = buy
+                edit.photo = draftPhoto
+                edit.barcode = barcode
                 edit.updated = now
+                edit.by = who
                 db.update(edit)
+                toSave = edit
             } else {
-                db.insert(Product(0, name, qty, sell, buy, now, now))
+                val gid = java.util.UUID.randomUUID().toString()
+                val p = Product(0, name, qty, sell, buy, now, now, gid, draftPhoto, barcode, who)
+                db.insert(p)
+                toSave = p
             }
+            Sync.push(this, toSave)
             toast("تم الحفظ")
             showHome()
         }, lin(MATCH, WRAP).also { it.topMargin = dp(20) })
@@ -405,5 +597,68 @@ class MainActivity : Activity() {
         scroll.addView(col, lin(MATCH, WRAP))
         screen.addView(scroll, lin(MATCH, MATCH))
         setScreen(screen)
+    }
+
+    // ---------- sync setup ----------
+
+    private fun showSyncSetup() {
+        backAction = { showHome() }
+        val sv = ScrollView(this)
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(dp(20), dp(24), dp(20), dp(28))
+        sv.addView(col)
+        col.addView(label("ربط الكشك", 26f, textMain, true))
+        col.addView(
+            label(
+                "أدخل نفس الرمز في جوال الشخص الآخر لتظهر المنتجات عند الطرفين فوراً. اختر رمزاً يصعب تخمينه، فهو ما يفصل بياناتكم عن غيركم.",
+                14f, textSub
+            ).also { it.setPadding(0, dp(8), 0, dp(8)) }
+        )
+        val code = field(col, "رمز الكشك", true)
+        code.setText(Sync.kiosk(this))
+        val who = field(col, "اسمك (يظهر على المنتجات التي تضيفها)", false)
+        who.setText(Sync.who(this))
+        col.addView(primary("ربط") {
+            val c = Sync.normCode(code.text.toString())
+            val w = who.text.toString().trim()
+            if (c.length < 6) {
+                toast("الرمز قصير، استخدم 6 أحرف أو أرقام على الأقل")
+                return@primary
+            }
+            val old = Sync.kiosk(this)
+            val go = {
+                if (old != c) {
+                    for (p in db.clearAll()) if (p.photo.isNotEmpty()) Img.file(this, p.photo).delete()
+                }
+                Sync.connect(this, c, w)
+                startSync()
+                toast("تم الربط")
+                showHome()
+            }
+            if (old.isNotEmpty() && old != c) {
+                AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .msg(L.switchCodeWarn())
+                    .setPositiveButton(L.t("متابعة")) { _, _ -> go() }
+                    .setNegativeButton(L.t("إلغاء"), null)
+                    .go()
+            } else {
+                go()
+            }
+        }, lin(MATCH, WRAP).also { it.topMargin = dp(22) })
+        if (Sync.enabled(this)) {
+            col.addView(secondary("فصل المزامنة عن هذا الجوال") {
+                Sync.disconnect(this)
+                syncState = ""
+                toast("تم الفصل")
+                showHome()
+            }, lin(MATCH, WRAP).also { it.topMargin = dp(10) })
+        } else {
+            col.addView(secondary("تخطي (بدون مزامنة)") {
+                Sync.skip(this)
+                showHome()
+            }, lin(MATCH, WRAP).also { it.topMargin = dp(10) })
+        }
+        setScreen(sv)
     }
 }

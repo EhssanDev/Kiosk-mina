@@ -14,6 +14,10 @@ object Ic {
     const val TRASH = 3
     const val CLOSE = 4
     const val BACK = 5
+    const val CAMERA = 6
+    const val GEAR = 7
+    const val SCAN = 8
+    const val IMAGE = 9
 }
 
 class IconView(ctx: Context, var kind: Int, var tint: Int = Color.WHITE) : View(ctx) {
@@ -66,6 +70,43 @@ class IconView(ctx: Context, var kind: Int, var tint: Int = Color.WHITE) : View(
                 poly(c, 18f, 6f, 6f, 18f)
             }
             Ic.BACK -> poly(c, 15f, 5f, 8f, 12f, 15f, 19f)
+            Ic.CAMERA -> {
+                path.reset()
+                path.addRoundRect(4f, 8f, 20f, 19f, 2.5f, 2.5f, Path.Direction.CW)
+                c.drawPath(path, p)
+                poly(c, 9f, 5f, 9.9f, 8f)
+                poly(c, 15f, 5f, 14.1f, 8f)
+                poly(c, 9f, 5f, 15f, 5f)
+                c.drawCircle(12f, 13.3f, 3.1f, p)
+            }
+            Ic.GEAR -> {
+                c.drawCircle(12f, 12f, 6.2f, p)
+                c.drawCircle(12f, 12f, 2.3f, p)
+                poly(c, 12f, 3.2f, 12f, 5.6f)
+                poly(c, 12f, 18.4f, 12f, 20.8f)
+                poly(c, 3.2f, 12f, 5.6f, 12f)
+                poly(c, 18.4f, 12f, 20.8f, 12f)
+            }
+            Ic.SCAN -> {
+                poly(c, 4f, 8f, 4f, 4f, 8f, 4f)
+                poly(c, 16f, 4f, 20f, 4f, 20f, 8f)
+                poly(c, 20f, 16f, 20f, 20f, 16f, 20f)
+                poly(c, 8f, 20f, 4f, 20f, 4f, 16f)
+                val w = p.strokeWidth
+                p.strokeWidth = w * 1.6f
+                poly(c, 8.5f, 8f, 8.5f, 16f)
+                poly(c, 12f, 8f, 12f, 16f)
+                p.strokeWidth = w * 0.8f
+                poly(c, 15.2f, 8f, 15.2f, 16f)
+                p.strokeWidth = w
+            }
+            Ic.IMAGE -> {
+                path.reset()
+                path.addRoundRect(4f, 5f, 20f, 19f, 2.5f, 2.5f, Path.Direction.CW)
+                c.drawPath(path, p)
+                c.drawCircle(9f, 10f, 1.6f, p)
+                poly(c, 5f, 18f, 11f, 11f, 15f, 14.5f, 19f, 9.5f)
+            }
         }
         c.restore()
     }

@@ -47,6 +47,16 @@ object L {
     fun deleteConfirm(name: String) = pick(
         "حذف \"$name\" نهائياً؟", "Delete \"$name\" permanently?", "\"$name\" endgültig löschen?"
     )
+    fun newProduct(name: String, by: String) = pick(
+        "منتج جديد: $name" + (if (by.isNotEmpty()) " ($by)" else ""),
+        "New product: $name" + (if (by.isNotEmpty()) " ($by)" else ""),
+        "Neues Produkt: $name" + (if (by.isNotEmpty()) " ($by)" else "")
+    )
+    fun switchCodeWarn() = pick(
+        "سيُمسح ما على هذا الجوال ويُحمَّل محتوى الكشك الجديد. متابعة؟",
+        "This phone's local data will be cleared and the new kiosk's data loaded instead. Continue?",
+        "Die lokalen Daten dieses Telefons werden gelöscht und die Daten des neuen Kiosks geladen. Fortfahren?"
+    )
 
     private val map: Map<String, Array<String>> = mapOf(
         "مخزون الكشك" to arrayOf("Kiosk Stock", "Kiosk-Bestand"),
@@ -68,7 +78,33 @@ object L {
         "تم الحفظ" to arrayOf("Saved", "Gespeichert"),
         "تم الحذف" to arrayOf("Deleted", "Gelöscht"),
         "اكتب اسم المنتج" to arrayOf("Enter the product name", "Produktnamen eingeben"),
-        "اكتب سعر بيع صحيح" to arrayOf("Enter a valid sell price", "Gültigen Verkaufspreis eingeben")
+        "اكتب سعر بيع صحيح" to arrayOf("Enter a valid sell price", "Gültigen Verkaufspreis eingeben"),
+        "التقط صورة" to arrayOf("Take photo", "Foto aufnehmen"),
+        "تغيير الصورة" to arrayOf("Change photo", "Foto ändern"),
+        "إزالة الصورة" to arrayOf("Remove photo", "Foto entfernen"),
+        "لا يوجد تطبيق كاميرا" to arrayOf("No camera app found", "Keine Kamera-App gefunden"),
+        "تعذر حفظ الصورة" to arrayOf("Couldn't save the photo", "Foto konnte nicht gespeichert werden"),
+        "مسح الباركود" to arrayOf("Scan barcode", "Barcode scannen"),
+        "الباركود" to arrayOf("Barcode", "Barcode"),
+        "تعذر فتح ماسح الباركود" to arrayOf("Couldn't open the barcode scanner", "Barcode-Scanner konnte nicht geöffnet werden"),
+        "مزامنة الكشك" to arrayOf("Kiosk sync", "Kiosk-Synchronisierung"),
+        "غير مفعّلة" to arrayOf("Not enabled", "Nicht aktiviert"),
+        "ربط الكشك" to arrayOf("Connect kiosk", "Kiosk verbinden"),
+        "أدخل نفس الرمز في جوال الشخص الآخر لتظهر المنتجات عند الطرفين فوراً. اختر رمزاً يصعب تخمينه، فهو ما يفصل بياناتكم عن غيركم." to arrayOf(
+            "Enter the same code on the other person's phone so products appear for both of you instantly. Pick a code that's hard to guess — it's what keeps your data separate from everyone else's.",
+            "Gib denselben Code auf dem Handy der anderen Person ein, damit Produkte sofort bei beiden erscheinen. Wähle einen schwer zu erratenden Code — er trennt eure Daten von denen anderer."
+        ),
+        "رمز الكشك" to arrayOf("Kiosk code", "Kiosk-Code"),
+        "اسمك (يظهر على المنتجات التي تضيفها)" to arrayOf("Your name (shown on products you add)", "Dein Name (wird bei deinen Produkten angezeigt)"),
+        "ربط" to arrayOf("Connect", "Verbinden"),
+        "تم الربط" to arrayOf("Connected", "Verbunden"),
+        "الرمز قصير، استخدم 6 أحرف أو أرقام على الأقل" to arrayOf(
+            "Code too short, use at least 6 letters/digits", "Code zu kurz, mindestens 6 Zeichen verwenden"
+        ),
+        "متابعة" to arrayOf("Continue", "Fortfahren"),
+        "فصل المزامنة عن هذا الجوال" to arrayOf("Disconnect sync from this phone", "Synchronisierung auf diesem Telefon trennen"),
+        "تم الفصل" to arrayOf("Disconnected", "Getrennt"),
+        "تخطي (بدون مزامنة)" to arrayOf("Skip (no sync)", "Überspringen (keine Synchronisierung)")
     )
 }
 
