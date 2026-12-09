@@ -38,7 +38,6 @@ class MainActivity : Activity() {
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
         const val AUTH = "dev.ehssan.kioskmina.files"
         const val REQ_PHOTO = 501
-        const val REQ_QUICK_PHOTO = 502
     }
 
     private val bg = Color.rgb(18, 20, 26)
@@ -251,7 +250,6 @@ class MainActivity : Activity() {
                 draftPhoto = saved
                 refreshPhotoUi()
             }
-            REQ_QUICK_PHOTO -> handleQuickPhotoResult()
         }
     }
 
@@ -272,35 +270,6 @@ class MainActivity : Activity() {
     }
 
     private fun takePhoto() = takePhotoInto(REQ_PHOTO)
-
-    private fun quickPhotoAdd() = takePhotoInto(REQ_QUICK_PHOTO)
-
-    private fun handleQuickPhotoResult() {
-        val uri = FileProvider.getUriForFile(this, AUTH, File(cacheDir, "cap.jpg"))
-        val saved = Img.saveScaled(this, uri, "prod")
-        if (saved == null) {
-            toast("تعذر حفظ الصورة")
-            return
-        }
-        toast("جارٍ تحليل الصورة...")
-        val bmp = Img.decode(Img.file(this, saved), 400)
-        if (bmp == null) {
-            createQuickPhotoProduct(saved, null)
-            return
-        }
-        Classify.suggestName(bmp) { name -> createQuickPhotoProduct(saved, name) }
-    }
-
-    private fun createQuickPhotoProduct(photoFile: String, suggestedName: String?) {
-        val now = System.currentTimeMillis()
-        val gid = java.util.UUID.randomUUID().toString()
-        val name = suggestedName?.replaceFirstChar { it.uppercase() } ?: ""
-        if (suggestedName == null) toast("تعذر تحليل الصورة")
-        val draft = Product(0, name, 1, 0.0, null, now, now, gid, photoFile, "", Sync.who(this))
-        db.insert(draft)
-        Sync.push(this, draft)
-        showAdd(db.getByGid(gid) ?: draft)
-    }
 
     private fun scanBarcode(onValue: (String) -> Unit) {
         val opts = GmsBarcodeScannerOptions.Builder()
@@ -437,7 +406,6 @@ class MainActivity : Activity() {
         val clear = icon(Ic.CLOSE, 18, textSub) { search.setText("") }
         pill.addView(clear, lin(dp(40), dp(40)))
         pill.addView(icon(Ic.SCAN, 20, textSub) { scanToHome() }, lin(dp(40), dp(40)))
-        pill.addView(icon(Ic.CAMERA, 20, textSub) { quickPhotoAdd() }, lin(dp(40), dp(40)))
         col.addView(pill, lin(MATCH, dp(54)).also { it.topMargin = dp(14) })
 
         val listHolder = FrameLayout(this)
